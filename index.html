@@ -54,6 +54,7 @@ figcaption{font-size:13px;color:var(--mute);margin-top:10px;text-align:center}
 <label>שם המתאמן/ת<input id="name" autocomplete="off" placeholder="לדוגמה: לאה"></label>
 <div style="display:grid;gap:6px"><span style="font-weight:600;font-size:15px">פנייה</span>
 <div class="seg" role="group" aria-label="פנייה"><button type="button" id="gf" aria-pressed="true">יקרה</button><button type="button" id="gm" aria-pressed="false">יקר</button></div></div>
+<label>השם בסוף ההזמנה <small>(החתימה)</small><input id="s_sign" autocomplete="off"></label>
 <div style="display:grid;gap:8px"><span style="font-weight:600;font-size:15px">תמונה</span>
 <div class="btns" style="margin:0"><label class="gh" style="position:relative;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px">החלפת תמונה<input id="pic" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><button class="gh" id="picReset" type="button">התמונה המקורית</button></div>
 <label id="focusWrap" hidden>מיקום התמונה <small>(למעלה / למטה)</small><input id="focus" type="range" min="0" max="100" value="50" style="min-height:44px;padding:0;accent-color:var(--acc)"></label></div>
@@ -96,24 +97,24 @@ const DEF={
  l3:"לכל שאלה, אפשר לכתוב לי כאן בחזרה.",
  bye:"יום נפלא,",
  sign:"אבי",
- evTitle:"פגישה עם אבי",
+ evTitle:"פגישה עם {חותם}",
  dur:"60",
  text:"היי {שם}, מצרף הזמנה לפגישה שלנו ביום {יום}, {תאריך} בשעה {שעה}.\nכתובת: {כתובת}\n\nלהוספה ליומן: {קישור}"
 };
 const FIELDS=[["l1","שורה ראשונה"],["l2","שורה שנייה"],["addrT","כותרת הכתובת"],["addr","כתובת"],
- ["when","שורת המועד","{יום} {תאריך} {שעה} מתמלאים לבד"],["l3","שורה אחרי המועד"],["bye","ברכת סיום"],["sign","חתימה"],
- ["evTitle","שם האירוע ביומן"],["dur","משך הפגישה (דקות)"],["text","נוסח ההודעה הנלווית","{שם} {יום} {תאריך} {שעה} {כתובת} {קישור}","ta"]];
+ ["when","שורת המועד","{יום} {תאריך} {שעה} מתמלאים לבד"],["l3","שורה אחרי המועד"],["bye","ברכת סיום"],["sign","","","","main"],
+ ["evTitle","שם האירוע ביומן","{חותם} = השם בסוף ההזמנה"],["dur","משך הפגישה (דקות)"],["text","נוסח ההודעה הנלווית","{שם} {חותם} {יום} {תאריך} {שעה} {כתובת} {קישור}","ta"]];
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem("inv2")||"{}"))}catch(e){}
 const store=()=>{try{localStorage.setItem("inv2",JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("fields").innerHTML=FIELDS.map(([k,l,h,t])=>`<label>${l}${h?` <small>${h}</small>`:""}${t?`<textarea id="s_${k}"></textarea>`:`<input id="s_${k}" ${k=="dur"?'type="number" min="5" step="5" inputmode="numeric"':""}>`}</label>`).join("");
+$("fields").innerHTML=FIELDS.filter(f=>!f[4]).map(([k,l,h,t])=>`<label>${l}${h?` <small>${h}</small>`:""}${t?`<textarea id="s_${k}"></textarea>`:`<input id="s_${k}" ${k=="dur"?'type="number" min="5" step="5" inputmode="numeric"':""}>`}</label>`).join("");
 const fillSet=()=>FIELDS.forEach(([k])=>$("s_"+k).value=S[k]);
 fillSet();
 FIELDS.forEach(([k])=>$("s_"+k).addEventListener("input",e=>{S[k]=e.target.value;store();draw()}));
 $("reset").onclick=()=>{S={...DEF,time:S.time,fem:S.fem,focus:S.focus};store();fillSet();draw()};
 
-let fem=S.fem!==false, bg=null, ready=false, lastBlob=null;
+let seq=0, fem=S.fem!==false, bg=null, ready=false, lastBlob=null;
 const pad=n=>String(n).padStart(2,"0");
 const t=new Date(); t.setDate(t.getDate()+1);
 $("date").value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
@@ -128,7 +129,7 @@ function info(){
   return {y,m,d,hh,mm,day:days[dt.getDay()],date:`${pad(d)}.${pad(m)}.${y}`,time:`${hh}:${pad(mm)}`};
 }
 const fill=(s,i)=>String(s).replace(/\{יום\}/g,i?i.day:"").replace(/\{תאריך\}/g,i?i.date:"").replace(/\{שעה\}/g,i?i.time:"")
-  .replace(/\{שם\}/g,$("name").value.trim()).replace(/\{כתובת\}/g,S.addr).replace(/\{קישור\}/g,i?gcal(i):"");
+  .replace(/\{שם\}/g,$("name").value.trim()).replace(/\{כתובת\}/g,S.addr).replace(/\{חותם\}/g,S.sign).replace(/\{קישור\}/g,()=>i?gcal(i):"");
 function line(txt,{size=26.5,w=400,color=BLACK,top,base,x=CX,align="center",max=560}){
   if(!txt) return;
   let s=size;
@@ -154,7 +155,7 @@ function draw(){
   line(S.l3,{base:835+lA});
   line(S.bye,{base:897+A("bye")});
   line(S.sign,{size:38,w:700,color:OLIVE,base:966});
-  cv.toBlob(b=>{lastBlob=b;const o=$("out");if(o.src.startsWith("blob:"))URL.revokeObjectURL(o.src);o.src=URL.createObjectURL(b)},"image/jpeg",.92);
+  const my=++seq;cv.toBlob(b=>{if(my!==seq)return;lastBlob=b;const o=$("out");if(o.src.startsWith("blob:"))URL.revokeObjectURL(o.src);o.src=URL.createObjectURL(b)},"image/jpeg",.92);
 }
 
 let photo=null, lower=null;
@@ -194,7 +195,7 @@ $("focus").addEventListener("input",e=>{S.focus=Number(e.target.value);store();d
 const stamp=(i,add=0)=>{const d=new Date(i.y,i.m-1,i.d,i.hh,i.mm+add);return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`};
 const dur=()=>Math.max(5,Number(S.dur)||60);
 function gcal(i){
-  const p=new URLSearchParams({action:"TEMPLATE",text:S.evTitle,dates:`${stamp(i)}/${stamp(i,dur())}`,ctz:"Asia/Jerusalem",location:S.addr});
+  const p=new URLSearchParams({action:"TEMPLATE",text:fill(S.evTitle,i),dates:`${stamp(i)}/${stamp(i,dur())}`,ctz:"Asia/Jerusalem",location:S.addr});
   return "https://calendar.google.com/calendar/render?"+p.toString();
 }
 function ics(i){
@@ -202,8 +203,8 @@ function ics(i){
   const now=new Date(), u=`${now.getTime()}-${Math.random().toString(36).slice(2)}@invite`;
   const z=now.toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//invite//HE","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",`UID:${u}`,`DTSTAMP:${z}`,
-   `DTSTART;TZID=Asia/Jerusalem:${stamp(i)}`,`DTEND;TZID=Asia/Jerusalem:${stamp(i,dur())}`,`SUMMARY:${e(S.evTitle)}`,`LOCATION:${e(S.addr)}`,
-   "BEGIN:VALARM","TRIGGER:-PT60M","ACTION:DISPLAY",`DESCRIPTION:${e(S.evTitle)}`,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+   `DTSTART;TZID=Asia/Jerusalem:${stamp(i)}`,`DTEND;TZID=Asia/Jerusalem:${stamp(i,dur())}`,`SUMMARY:${e(fill(S.evTitle,i))}`,`LOCATION:${e(S.addr)}`,
+   "BEGIN:VALARM","TRIGGER:-PT60M","ACTION:DISPLAY",`DESCRIPTION:${e(fill(S.evTitle,i))}`,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
 }
 const base=()=>{const n=$("name").value.trim().replace(/[^\p{L}\p{N} ._-]/gu,"").trim();return `הזמנה${n?" - "+n:""}`};
 function setG(f){fem=f;S.fem=f;store();$("gf").setAttribute("aria-pressed",f);$("gm").setAttribute("aria-pressed",!f);draw()}
