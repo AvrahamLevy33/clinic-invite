@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>הזמנה למתאמן</title>
-<meta name="claude:search" content="כלי קטן ליצירת תמונת הזמנה אישית לקליניקה: מקלידים שם, מין, תאריך ושעה, והתמונה מתעדכנת מיד. אפשר לערוך את כל הטקסטים והכתובת, לשמור את התמונה, ולצרף הזמנה ליומן (קובץ יומן או קישור ליומן גוגל) עם הודעה מוכנה לשליחה. עיצוב בהיר עם עלי אקליפטוס, בעברית.">
+<meta name="claude:search" content="כלי קטן ליצירת תמונת הזמנה אישית לקליניקה: מקלידים שם, מין, תאריך ושעה, והתמונה מתעדכנת מיד. אפשר להחליף את תמונת החדר בתמונה אחרת. אפשר לערוך את כל הטקסטים והכתובת, לשמור את התמונה, ולצרף הזמנה ליומן (קובץ יומן או קישור ליומן גוגל) עם הודעה מוכנה לשליחה. עיצוב בהיר עם עלי אקליפטוס, בעברית.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f3ec,#1b1f1c);--card:light-dark(#fff,#252a26);--ink:light-dark(#2f2e22,#eceadf);--mute:light-dark(#6b6a5c,#a9a898);--line:light-dark(#dcdacb,#3a403a);--acc:#5d7d68;--acc2:light-dark(#e3ebe4,#2e3a31)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -54,6 +54,9 @@ figcaption{font-size:13px;color:var(--mute);margin-top:10px;text-align:center}
 <label>שם המתאמן/ת<input id="name" autocomplete="off" placeholder="לדוגמה: לאה"></label>
 <div style="display:grid;gap:6px"><span style="font-weight:600;font-size:15px">פנייה</span>
 <div class="seg" role="group" aria-label="פנייה"><button type="button" id="gf" aria-pressed="true">יקרה</button><button type="button" id="gm" aria-pressed="false">יקר</button></div></div>
+<div style="display:grid;gap:8px"><span style="font-weight:600;font-size:15px">תמונה</span>
+<div class="btns" style="margin:0"><label class="gh" style="position:relative;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px">החלפת תמונה<input id="pic" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><button class="gh" id="picReset" type="button">התמונה המקורית</button></div>
+<label id="focusWrap" hidden>מיקום התמונה <small>(למעלה / למטה)</small><input id="focus" type="range" min="0" max="100" value="50" style="min-height:44px;padding:0;accent-color:var(--acc)"></label></div>
 <div class="row"><label>תאריך<input id="date" type="date"></label><label>שעה<input id="time" type="time" value="09:00" step="300"></label></div>
 <p class="day" id="day"></p>
 <label>טלפון של המתאמן/ת <small>(לא חובה – לפתיחת וואטסאפ ישירות)</small><input id="phone" type="tel" inputmode="tel" placeholder="050-1234567" autocomplete="off"></label>
@@ -108,7 +111,7 @@ $("fields").innerHTML=FIELDS.map(([k,l,h,t])=>`<label>${l}${h?` <small>${h}</sma
 const fillSet=()=>FIELDS.forEach(([k])=>$("s_"+k).value=S[k]);
 fillSet();
 FIELDS.forEach(([k])=>$("s_"+k).addEventListener("input",e=>{S[k]=e.target.value;store();draw()}));
-$("reset").onclick=()=>{S={...DEF,time:S.time,fem:S.fem};store();fillSet();draw()};
+$("reset").onclick=()=>{S={...DEF,time:S.time,fem:S.fem,focus:S.focus};store();fillSet();draw()};
 
 let fem=S.fem!==false, bg=null, ready=false, lastBlob=null;
 const pad=n=>String(n).padStart(2,"0");
@@ -140,7 +143,7 @@ function draw(){
   $("preview").textContent=i?fill(S.text,i).replace(gcal(i),"‹קישור ליומן גוגל›"):fill(S.text,i);
   if(!ready) return;
   const name=$("name").value.trim();
-  ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(bg,0,0,cv.width,cv.height);
+  ctx.setTransform(1,0,0,1,0,0); paintBg();
   ctx.setTransform(2,0,0,2,0,0);
   const lA=asc("ל",26.5,400), lB=asc("ל",26.5,700);
   line((name?name+" ":"")+(fem?"יקרה,":"יקר,"),{size:40,w:700,color:OLIVE,base:578});
@@ -153,6 +156,41 @@ function draw(){
   line(S.sign,{size:38,w:700,color:OLIVE,base:966});
   cv.toBlob(b=>{lastBlob=b;const o=$("out");if(o.src.startsWith("blob:"))URL.revokeObjectURL(o.src);o.src=URL.createObjectURL(b)},"image/jpeg",.92);
 }
+
+let photo=null, lower=null;
+function makeLower(){
+  lower=document.createElement("canvas");lower.width=1374;lower.height=2048;
+  const c=lower.getContext("2d");c.drawImage(bg,0,0,1374,2048);
+  const g=c.createLinearGradient(0,910,0,975);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,1)");
+  c.globalCompositeOperation="destination-in";c.fillStyle=g;c.fillRect(0,0,1374,2048);
+}
+function paintBg(){
+  if(!photo){ctx.drawImage(bg,0,0,cv.width,cv.height);return}
+  if(!lower) makeLower();
+  const W=1374,H=1000,k=Math.max(W/photo.width,H/photo.height),w=photo.width*k,h=photo.height*k;
+  const f=(Number(S.focus??50))/100;
+  ctx.fillStyle="rgb(249,249,241)";ctx.fillRect(0,0,1374,2048);
+  ctx.drawImage(photo,(W-w)/2,(H-h)*f,w,h);
+  const g=ctx.createLinearGradient(0,640,0,960);g.addColorStop(0,"rgba(249,249,241,0)");g.addColorStop(1,"rgba(249,249,241,1)");
+  ctx.fillStyle=g;ctx.fillRect(0,600,1374,400);
+  ctx.drawImage(lower,0,0);
+}
+function loadPhoto(src){return new Promise((r,j)=>{const im=new Image();im.onload=()=>r(im);im.onerror=j;im.src=src})}
+function showFocus(){$("focusWrap").hidden=!photo;$("focus").value=S.focus??50}
+$("pic").addEventListener("change",async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  try{
+    const url=URL.createObjectURL(file); const im=await loadPhoto(url); URL.revokeObjectURL(url);
+    const k=Math.min(1,1600/Math.max(im.width,im.height)), c=document.createElement("canvas");
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    const data=c.toDataURL("image/jpeg",.88); photo=await loadPhoto(data); S.focus=50; store();
+    try{localStorage.setItem("inv2photo",data)}catch(err){say("התמונה הוחלפה (לא נשמרה לפעם הבאה – הקובץ גדול מדי).")}
+    showFocus(); draw();
+  }catch(err){say("לא הצלחתי לפתוח את התמונה.")}
+  e.target.value="";
+});
+$("picReset").onclick=()=>{photo=null;try{localStorage.removeItem("inv2photo")}catch(e){}showFocus();draw()};
+$("focus").addEventListener("input",e=>{S.focus=Number(e.target.value);store();draw()});
 const stamp=(i,add=0)=>{const d=new Date(i.y,i.m-1,i.d,i.hh,i.mm+add);return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`};
 const dur=()=>Math.max(5,Number(S.dur)||60);
 function gcal(i){
@@ -206,7 +244,9 @@ $("f").addEventListener("submit",async e=>{
 });
 Promise.all([new FontFace(FAM,`url(${F4})`,{weight:"400"}).load(),new FontFace(FAM,`url(${F7})`,{weight:"700"}).load(),
   new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=BG})]).then(([a,b,im])=>{
-  document.fonts.add(a);document.fonts.add(b);bg=im;ready=true;draw();});
+  document.fonts.add(a);document.fonts.add(b);bg=im;
+  let saved=null;try{saved=localStorage.getItem("inv2photo")}catch(e){}
+  (saved?loadPhoto(saved).then(p=>{photo=p}).catch(()=>{}):Promise.resolve()).then(()=>{showFocus();ready=true;draw()});});
 draw();
 if(window.claude&&claude.use) claude.use("downloads").then(d=>{dl=d}).catch(()=>{});
 }
